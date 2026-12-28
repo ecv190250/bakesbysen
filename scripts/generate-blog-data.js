@@ -215,7 +215,7 @@ ${post.imageUrl ? `            <img class="featured-image" src="${escapeHtml(pos
             <a class="back-link" href="/">← Back to Bakes by Sen</a>
         </article>
     </main>
-    <footer>© ${new Date().getUTCFullYear()} Bakes by Sen</footer>
+    <footer>© ${new Date().getUTCFullYear()} Bakes by Sen · <a href="/privacy-policy/">Privacy Policy</a></footer>
 </body>
 </html>
 `;
@@ -225,6 +225,7 @@ function getRecipeUrls() {
     if (!fs.existsSync(recipesDirectory)) return [];
     return fs.readdirSync(recipesDirectory, { withFileTypes: true })
         .filter(entry => entry.isFile() && entry.name.toLowerCase().endsWith('.html'))
+        .filter(entry => entry.name !== 'welcome-to-my-table-the-first-bite.html')
         .map(entry => `${siteOrigin}/recipes/${encodeURIComponent(entry.name)}`);
 }
 
@@ -302,6 +303,7 @@ async function main() {
 
     const urls = [...new Set([
         `${siteOrigin}/`,
+        `${siteOrigin}/privacy-policy/`,
         ...getRecipeUrls(),
         ...posts.map(post => post.absoluteUrl)
     ])].sort((a, b) => a.localeCompare(b));

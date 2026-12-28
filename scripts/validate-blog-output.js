@@ -12,6 +12,13 @@ const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => m
 
 const homeHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 assert.ok(homeHtml.includes(adsenseScript), 'homepage should include the AdSense verification script');
+assert.ok(homeHtml.includes('href="/privacy-policy/"'), 'homepage should link to the privacy policy');
+const privacyPath = path.join(root, 'privacy-policy', 'index.html');
+assert.ok(fs.existsSync(privacyPath), 'privacy policy page should exist');
+const privacyHtml = fs.readFileSync(privacyPath, 'utf8');
+assert.match(privacyHtml, /<h1>Privacy Policy<\/h1>/, 'privacy policy should have a visible heading');
+assert.match(privacyHtml, /Google and other third-party vendors may use cookies/i, 'privacy policy should disclose advertising cookies');
+assert.ok(sitemapUrls.includes(`${siteOrigin}/privacy-policy/`), 'sitemap must include the privacy policy');
 assert.equal(data.schemaVersion, 2, 'blog-posts.json should use schema version 2');
 assert.equal(data.posts.length, sourceFiles.length, 'every CMS Markdown file should appear in the generated index');
 assert.equal(new Set(sitemapUrls).size, sitemapUrls.length, 'sitemap URLs must be unique');
@@ -41,18 +48,27 @@ for (const post of data.posts) {
     assert.equal(structuredData.url, `${siteOrigin}${post.url}`, `structured-data URL should match the page route: ${post.url}`);
     assert.ok(html.includes(adsenseScript), `generated page should include the AdSense script: ${post.url}`);
     assert.equal((html.match(/<script\b/gi) || []).length, 3, `generated page should contain AdSense, JSON-LD, and Giscus scripts: ${post.url}`);
+    assert.ok(html.includes('href="/privacy-policy/"'), `generated page should link to the privacy policy: ${post.url}`);
     assert.match(html, /<script src="https:\/\/giscus\.app\/client\.js"/, `page should preserve the Giscus comment system: ${post.url}`);
     assert.match(html, /data-repo="ecv190250\/bakesbysen"[\s\S]*data-mapping="specific"/, `Giscus should use the existing repository discussion configuration: ${post.url}`);
     assert.doesNotMatch(html, /<[^>]*\son[a-z]+\s*=|(?:href|src)\s*=\s*["']\s*javascript:/i, `unsafe HTML survived sanitization: ${post.url}`);
 }
 
 const recipeFiles = fs.readdirSync(path.join(root, 'recipes')).filter(name => name.toLowerCase().endsWith('.html'));
-assert.equal(sitemapUrls.length, 1 + recipeFiles.length + data.posts.length, 'sitemap should include home, existing recipe pages, and every CMS post');
+const duplicateRecipeFile = 'welcome-to-my-table-the-first-bite.html';
+const indexableRecipeCount = recipeFiles.length - Number(recipeFiles.includes(duplicateRecipeFile));
+assert.equal(sitemapUrls.length, 2 + indexableRecipeCount + data.posts.length, 'sitemap should include home, privacy policy, non-duplicate recipe pages, and every CMS post');
 for (const recipeFile of recipeFiles) {
     const url = `${siteOrigin}/recipes/${encodeURIComponent(recipeFile)}`;
-    assert.ok(sitemapUrls.includes(url), `sitemap is missing existing recipe page ${recipeFile}`);
     const recipeHtml = fs.readFileSync(path.join(root, 'recipes', recipeFile), 'utf8');
     assert.ok(recipeHtml.includes(adsenseScript), `recipe page should include the AdSense script: ${recipeFile}`);
+    assert.ok(recipeHtml.includes('href="/privacy-policy/"'), `recipe page should link to the privacy policy: ${recipeFile}`);
+    if (recipeFile === duplicateRecipeFile) {
+        assert.ok(!sitemapUrls.includes(url), 'near-duplicate legacy recipe page should be omitted from the sitemap');
+        assert.ok(recipeHtml.includes(`href="${siteOrigin}/posts/welcome-to-my-table-the-first-bite/"`), 'legacy duplicate should point to the preferred canonical article');
+    } else {
+        assert.ok(sitemapUrls.includes(url), `sitemap is missing existing recipe page ${recipeFile}`);
+    }
 }
 
 const notFoundHtml = fs.readFileSync(path.join(root, '404.html'), 'utf8');
